@@ -4,6 +4,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import { createServer } from "node:http";
 import { Server } from "socket.io";
+import { randomUUID } from "node:crypto";
 
 import monitoringRoutes from "./routes/monitoring.routes";
 import { generateMetricBatch } from "./services/monitoringSimulator";
@@ -24,15 +25,29 @@ app.get("/api/health", (_req, res) => {
 
 app.use("/api/v1", monitoringRoutes);
 
-// Initialize Socket.IO
 const io = new Server(httpServer, {
   cors: {
-    origin: "*", // Restrict this to the frontend origin later
+    origin: "*",
     methods: ["GET", "POST"],
   },
 });
 
+// Sequence tracking
 let sequenceNumber = 0;
+const streamId = randomUUID(); // Unique identifier for this stream instance
+
+// Retain the last 120 batches (approximately 2 minutes)
+const MAX_HISTORY = 120;
+
+interface MetricBatch {
+  streamId: string;
+  sequence: number;
+  timestamp: string;
+  total: number;
+  data: ReturnType<typeof generateMetricBatch>;
+}
+
+const batchHistory: MetricBatch[] = [];
 
 // Handle client connections
 io.on("connection", (socket) => {
@@ -42,6 +57,38 @@ io.on("connection", (socket) => {
     status: "connected",
     message: "Live monitoring stream started",
   });
+
+  // Client requests missed batches after reconnecting
+socket.on(
+  "stream:resume",
+  (payload: {
+    lastSequence?: number;
+    streamId?: string;
+  } = {}) => {
+    const clientStreamId = payload.streamId;
+    const lastSequence = payload.lastSequence;
+
+    if (
+      typeof lastSequence !== "number" ||
+      !Number.isSafeInteger(lastSequence) ||
+      lastSequence < 0
+    ) {
+      return;
+    }
+
+    // Different stream means backend restarted.
+    if (clientStreamId !== streamId) {
+      console.log("New backend session detected. Sending resync-required event.");
+      socket.emit("stream:resync-required", {
+        oldestSequence: batchHistory[0]?.sequence,
+        latestSequence: sequenceNumber,
+        streamId,
+        message: "Backend restarted. Starting a new stream.",
+      });
+
+      return;
+    }
+  })
 
   socket.on("disconnect", (reason) => {
     console.log(`Client disconnected: ${reason}`);
@@ -54,12 +101,24 @@ setInterval(() => {
 
   sequenceNumber++;
 
-  io.emit("metrics:batch", {
+  const batch: MetricBatch = {
+    streamId,
     sequence: sequenceNumber,
     timestamp: new Date().toISOString(),
     total: metrics.length,
     data: metrics,
-  });
+  };
+
+  // Store batch for recovery
+  batchHistory.push(batch);
+
+  // Remove oldest batches when buffer is full
+  if (batchHistory.length > MAX_HISTORY) {
+    batchHistory.shift();
+  }
+
+  // Broadcast to all connected clients
+  io.emit("metrics:batch", batch);
 
   console.log(
     `Batch ${sequenceNumber} emitted: ${metrics.length} metrics`
