@@ -138,6 +138,27 @@ function generateHistoricalValue(
   );
 }
 
+
+export function generateRawHistoricalMetrics(
+  metric: MetricType,
+  points: number,
+  from: number,
+  to: number
+): HistoricalMetricPoint[] {
+  return Array.from({ length: points }, (_, index) => {
+    const progress =
+      points === 1 ? 0 : index / (points - 1);
+
+    const timestamp =
+      from + progress * (to - from);
+
+    return {
+      timestamp: new Date(timestamp).toISOString(),
+      value: generateHistoricalValue(metric, timestamp),
+    };
+  });
+}
+
 export function generateHistoricalMetrics(
   metric: MetricType,
   points: number,
@@ -145,40 +166,14 @@ export function generateHistoricalMetrics(
   from: number,
   to: number
 ): AggregatedMetricPoint[] {
-
-  const rawData: HistoricalMetricPoint[] = Array.from(
-    { length: points },
-    (_, index) => {
-      const progress = points === 1
-        ? 0
-        : index / (points - 1);
-
-      const timestamp = new Date(
-        from + progress * (to - from)
-      ).toISOString();
-
-      const baseline = metric === "network" ? 100 : 55;
-      const variation = Math.sin(index / 30) * 15;
-      const noise = Math.random() * 10;
-
-      const spike =
-        index % 997 === 0
-          ? metric === "network" ? 100 : 35
-          : 0;
-
-      const value = generateHistoricalValue(metric, from + progress * (to - from));
-
-      return { timestamp, value };
-    }
+  const rawData = generateRawHistoricalMetrics(
+    metric,
+    points,
+    from,
+    to
   );
 
-  // console.log("Historical sample", rawData.slice(0, 10), "...");
-  // console.log("unique values", new Set(rawData.map((d) => d.value)).size);
-
-  const bucketSize = Math.ceil(points / maxPoints);
-
   const bucketCount = Math.min(points, maxPoints);
-
   const aggregated: AggregatedMetricPoint[] = [];
 
   for (let i = 0; i < bucketCount; i++) {
@@ -204,6 +199,6 @@ export function generateHistoricalMetrics(
   }
 
   return aggregated;
-
 }
+
 

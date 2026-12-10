@@ -3,7 +3,8 @@ import { Router } from "express";
 import {
   getHosts,
   getLatestMetrics,
-  generateHistoricalMetrics
+  generateHistoricalMetrics,
+  generateRawHistoricalMetrics
 } from "../services/monitoringSimulator";
 
 const router = Router();
@@ -201,5 +202,50 @@ router.get("/metrics/query", (req, res) => {
   });
 });
 
+router.get("/metrics/benchmark", (req, res) => {
+  const metric = String(req.query.metric ?? "cpu");
+  const hostId = String(req.query.hostId ?? "server-001");
+
+  const points = Number(req.query.points ?? 50000);
+
+  const from = Date.parse(String(req.query.from ?? ""));
+  const to = Date.parse(String(req.query.to ?? ""));
+
+  const allowedMetrics = ["cpu", "memory", "disk", "network"];
+
+  if (!allowedMetrics.includes(metric)) {
+    return res.status(400).json({ message: "Invalid metric" });
+  }
+
+  if (!getHosts().some((host) => host.id === hostId)) {
+    return res.status(400).json({ message: "Invalid hostId" });
+  }
+
+  if (!Number.isInteger(points) || points < 1 || points > 50000) {
+    return res.status(400).json({ message: "Points must be between 1 and 50000" });
+  }
+
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) {
+    return res.status(400).json({ message: "Valid from and to timestamps are required" });
+  }
+
+  const startedAt = Date.now();
+
+  const data = generateRawHistoricalMetrics(
+    metric as "cpu" | "memory" | "disk" | "network",
+    points,
+    from,
+    to
+  );
+
+  return res.json({
+    hostId,
+    metric,
+    requestedPoints: points,
+    returnedPoints: data.length,
+    generationTimeMs: Date.now() - startedAt,
+    data,
+  });
+});
 
 export default router;
