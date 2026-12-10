@@ -72,10 +72,44 @@ router.get("/hosts", (req, res) => {
 });
 
 
-router.get("/metrics/latest", (_req, res) => {
+router.get("/dashboard/summary", (_req, res) => {
+  const hosts = getHosts();
+  const metrics = getLatestMetrics();
+
+  const getAverage = (metric: string) => {
+    const values = metrics
+      .filter((item) => item.metric === metric)
+      .map((item) => item.value);
+
+    if (values.length === 0) return 0;
+
+    return Number(
+      (values.reduce((sum, value) => sum + value, 0) /
+        values.length).toFixed(2)
+    );
+  };
+
+  const activeHostIds = new Set(
+    metrics.map((item) => item.hostId)
+  );
+
   res.json({
-    total: getLatestMetrics().length,
-    data: getLatestMetrics(),
+    totalHosts: hosts.length,
+    activeHosts: activeHostIds.size,
+    averageCpu: getAverage("cpu"),
+    averageMemory: getAverage("memory"),
+    averageDisk: getAverage("disk"),
+    averageNetwork: getAverage("network"),
+    timestamp: new Date().toISOString(),
+  });
+});
+
+router.get("/metrics/latest", (_req, res) => {
+  const metrics = getLatestMetrics();
+
+  res.json({
+    total: metrics.length,
+    data: metrics,
   });
 });
 
