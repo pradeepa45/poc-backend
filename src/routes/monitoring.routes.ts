@@ -120,7 +120,7 @@ router.get("/metrics/query", (req, res) => {
   const hostId = req.query.hostId;
 
   const points = Number(req.query.points ?? 50000);
-  const maxPoints = Number(req.query.maxPoints ?? 500);
+  const maxPoints = Number(req.query.maxPoints ?? 10000);
 
   const from = Date.parse(String(req.query.from ?? ""));
   const to = Date.parse(String(req.query.to ?? ""));
@@ -148,7 +148,7 @@ router.get("/metrics/query", (req, res) => {
   if (
     !Number.isInteger(maxPoints) ||
     maxPoints < 1 ||
-    maxPoints > 2000
+    maxPoints > 20000
   ) {
     return res.status(400).json({ message: "Invalid maxPoints value" });
   }

@@ -173,8 +173,13 @@ export function generateHistoricalMetrics(
     to
   );
 
-  const bucketCount = Math.min(points, maxPoints);
-  const aggregated: AggregatedMetricPoint[] = [];
+const MIN_BUCKETS = 100;
+const MAX_BUCKETS = 20000;
+
+const bucketCount = Math.min(
+  points,
+  Math.max(MIN_BUCKETS, Math.min(maxPoints, MAX_BUCKETS))
+);  const aggregated: AggregatedMetricPoint[] = [];
 
   for (let i = 0; i < bucketCount; i++) {
     const start = Math.floor((i * points) / bucketCount);
