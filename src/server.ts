@@ -76,11 +76,31 @@ socket.on(
       return;
     }
 
-    // Different stream means backend restarted.
+    const oldestSequence = batchHistory[0]?.sequence;
+
+    // CASE 1: Brand-new frontend client
+    if (!clientStreamId) {
+      const initialBatches = batchHistory.slice(-60);
+
+      console.log(
+        `New client: sending ${initialBatches.length} initial batches`
+      );
+
+      socket.emit("stream:initial-batches", {
+        streamId,
+        latestSequence: sequenceNumber,
+        batches: initialBatches,
+      });
+
+      return;
+    }
+
+    // CASE 2: Backend restarted
     if (clientStreamId !== streamId) {
-      console.log("New backend session detected. Sending resync-required event.");
+      console.log("New backend session detected. Sending resync-required.");
+
       socket.emit("stream:resync-required", {
-        oldestSequence: batchHistory[0]?.sequence,
+        oldestSequence,
         latestSequence: sequenceNumber,
         streamId,
         message: "Backend restarted. Starting a new stream.",
@@ -88,7 +108,57 @@ socket.on(
 
       return;
     }
-  })
+
+    // CASE 3: Client is already up to date
+    if (lastSequence === sequenceNumber) {
+      console.log("Client is already up to date.");
+      return;
+    }
+
+    // CASE 4: Client sequence is ahead of the server
+    if (lastSequence > sequenceNumber) {
+      socket.emit("stream:resync-required", {
+        oldestSequence,
+        latestSequence: sequenceNumber,
+        streamId,
+        message: "Client sequence is ahead of server.",
+      });
+
+      return;
+    }
+
+    // CASE 5: Required batches have expired from buffer
+    if (
+      oldestSequence !== undefined &&
+      lastSequence < oldestSequence - 1
+    ) {
+      console.log("Replay history expired. Sending resync-required.");
+
+      socket.emit("stream:resync-required", {
+        oldestSequence,
+        latestSequence: sequenceNumber,
+        streamId,
+        message: "Missed batches are no longer available.",
+      });
+
+      return;
+    }
+
+    // CASE 6: Replay missed batches from the same session
+    const missedBatches = batchHistory.filter(
+      (batch) => batch.sequence > lastSequence
+    );
+
+    console.log(
+      `Replaying ${missedBatches.length} batches to ${socket.id}`
+    );
+
+    missedBatches.forEach((batch) => {
+      socket.emit("metrics:batch", batch);
+    });
+  }
+);
+
 
   socket.on("disconnect", (reason) => {
     console.log(`Client disconnected: ${reason}`);
