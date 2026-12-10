@@ -71,3 +71,79 @@ export function getHosts(): Host[] {
 export function getLatestMetrics(): MetricPoint[] {
   return generateMetricBatch();
 }
+
+export interface HistoricalMetricPoint {
+  timestamp: string;
+  value: number;
+}
+
+export interface AggregatedMetricPoint {
+  timestamp: string;
+  min: number;
+  max: number;
+  avg: number;
+}
+
+export function generateHistoricalMetrics(
+  metric: MetricType,
+  points: number,
+  maxPoints: number
+): AggregatedMetricPoint[] {
+  const now = Date.now();
+
+  // Generate the raw historical dataset
+  const rawData: HistoricalMetricPoint[] = Array.from(
+    { length: points },
+    (_, index) => {
+      const timestamp = new Date(
+        now - (points - index) * 1000
+      ).toISOString();
+
+      const baseline =
+        metric === "network" ? 100 : 55;
+
+      const variation = Math.sin(index / 30) * 15;
+      const noise = Math.random() * 10;
+
+      // Introduce occasional spikes
+      const spike =
+        index % 997 === 0
+          ? metric === "network" ? 100 : 35
+          : 0;
+
+      const value = Math.max(
+        0,
+        Number((baseline + variation + noise + spike).toFixed(2))
+      );
+
+      return { timestamp, value };
+    }
+  );
+
+  // Aggregate raw points into buckets
+  const bucketSize = Math.ceil(points / maxPoints);
+  const aggregated: AggregatedMetricPoint[] = [];
+
+  for (let i = 0; i < rawData.length; i += bucketSize) {
+    const bucket = rawData.slice(i, i + bucketSize);
+
+    const values = bucket.map((point) => point.value);
+
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+
+    const avg =
+      values.reduce((sum, value) => sum + value, 0) /
+      values.length;
+
+    aggregated.push({
+      timestamp: bucket[bucket.length - 1].timestamp,
+      min: Number(min.toFixed(2)),
+      max: Number(max.toFixed(2)),
+      avg: Number(avg.toFixed(2)),
+    });
+  }
+
+  return aggregated;
+}
+
