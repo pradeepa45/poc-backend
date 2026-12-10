@@ -172,8 +172,8 @@ export function generateHistoricalMetrics(
     }
   );
 
-  console.log("Historical sample", rawData.slice(0, 10), "...");
-  console.log("unique values", new Set(rawData.map((d) => d.value)).size);
+  // console.log("Historical sample", rawData.slice(0, 10), "...");
+  // console.log("unique values", new Set(rawData.map((d) => d.value)).size);
 
   const bucketSize = Math.ceil(points / maxPoints);
 

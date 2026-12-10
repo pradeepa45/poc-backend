@@ -62,7 +62,7 @@ poc-backend/
 
 [x] Historical metrics API with time range and aggregation
 
-[-] Paginated host inventory and alerts APIs
+[X] Paginated host inventory and alerts APIs
 
 [X] Socket.IO streaming with configurable event volume
 
@@ -72,7 +72,7 @@ poc-backend/
 
 [x] Large-data demonstration with 50,000-point input
 
-[ ] Connection drop, reconnection and missed-event recovery
+[X] Connection drop, reconnection and missed-event recovery
 
 [-] Demonstrate filtering, zooming and changing chart time ranges
 

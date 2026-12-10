@@ -125,7 +125,7 @@ setInterval(() => {
   );
 }, 1000);
 
-httpServer.listen(PORT, () => {
+httpServer.listen(PORT, '0.0.0.0', () => {
   console.log(`Monitoring API running on port ${PORT}`);
   console.log(`WebSocket server running on port ${PORT}`);
 });

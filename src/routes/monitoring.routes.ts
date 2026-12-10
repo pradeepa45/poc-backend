@@ -133,12 +133,12 @@ router.get("/metrics/query", (req, res) => {
   }
 
   const startedAt = Date.now();
-  console.log("requested historical metrics", {
-    from: new Date(from).toISOString(),
-    to: new Date(to).toISOString(),
-    durationMinutes: (to - from) / 60000,
-    points,
-})
+//   console.log("requested historical metrics", {
+//     from: new Date(from).toISOString(),
+//     to: new Date(to).toISOString(),
+//     durationMinutes: (to - from) / 60000,
+//     points,
+// })
 
   const data = generateHistoricalMetrics(
     metric as "cpu" | "memory" | "disk" | "network",
@@ -148,11 +148,11 @@ router.get("/metrics/query", (req, res) => {
     to
   );
 
-  console.log("Generated historical metrics", {
-    first: data[0]?.timestamp,
-    last: data[data.length - 1]?.timestamp,
-    returnedPoints: data.length,
-  })
+  // console.log("Generated historical metrics", {
+  //   first: data[0]?.timestamp,
+  //   last: data[data.length - 1]?.timestamp,
+  //   returnedPoints: data.length,
+  // })
 
   return res.json({
     hostId,
