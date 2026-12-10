@@ -84,49 +84,108 @@ export interface AggregatedMetricPoint {
   avg: number;
 }
 
+
+function generateHistoricalValue(
+  metric: MetricType,
+  timestamp: number
+): number {
+  const minute = timestamp / 60000;
+  const hour = timestamp / 3600000;
+  const day = timestamp / 86400000;
+
+  // Different patterns at different time scales
+  const dailyPattern = Math.sin(day * 2 * Math.PI) * 10;
+  const hourlyPattern = Math.sin(hour * 2 * Math.PI * 3) * 7;
+  const shortPattern = Math.sin(minute * 2 * Math.PI / 8) * 5;
+
+  // Deterministic variation: same timestamp gives same noise
+  const noise =
+    Math.sin(timestamp / 17000) * 2 +
+    Math.cos(timestamp / 31000) * 2;
+
+  // Occasional CPU or network spikes
+  const spikeCycle = Math.floor(timestamp / 60000) % 37;
+  const spike = spikeCycle === 0 ? 20 : 0;
+
+  let value: number;
+
+  switch (metric) {
+    case "cpu":
+      value = 45 + dailyPattern + hourlyPattern +
+        shortPattern + noise + spike;
+      break;
+
+    case "memory":
+      value = 55 + dailyPattern * 0.3 +
+        hourlyPattern * 0.4 + noise;
+      break;
+
+    case "disk":
+      value = 65 + dailyPattern * 0.1 +
+        shortPattern * 0.2 + noise * 0.2;
+      break;
+
+    case "network":
+      value = 100 + dailyPattern * 3 +
+        hourlyPattern * 4 + shortPattern * 3 +
+        noise * 3 + spike * 2;
+      break;
+  }
+
+  return Number(
+    Math.max(0, Math.min(metric === "network" ? 500 : 100, value))
+      .toFixed(2)
+  );
+}
+
 export function generateHistoricalMetrics(
   metric: MetricType,
   points: number,
-  maxPoints: number
+  maxPoints: number,
+  from: number,
+  to: number
 ): AggregatedMetricPoint[] {
-  const now = Date.now();
 
-  // Generate the raw historical dataset
   const rawData: HistoricalMetricPoint[] = Array.from(
     { length: points },
     (_, index) => {
+      const progress = points === 1
+        ? 0
+        : index / (points - 1);
+
       const timestamp = new Date(
-        now - (points - index) * 1000
+        from + progress * (to - from)
       ).toISOString();
 
-      const baseline =
-        metric === "network" ? 100 : 55;
-
+      const baseline = metric === "network" ? 100 : 55;
       const variation = Math.sin(index / 30) * 15;
       const noise = Math.random() * 10;
 
-      // Introduce occasional spikes
       const spike =
         index % 997 === 0
           ? metric === "network" ? 100 : 35
           : 0;
 
-      const value = Math.max(
-        0,
-        Number((baseline + variation + noise + spike).toFixed(2))
-      );
+      const value = generateHistoricalValue(metric, from + progress * (to - from));
 
       return { timestamp, value };
     }
   );
 
-  // Aggregate raw points into buckets
+  console.log("Historical sample", rawData.slice(0, 10), "...");
+  console.log("unique values", new Set(rawData.map((d) => d.value)).size);
+
   const bucketSize = Math.ceil(points / maxPoints);
+
+  const bucketCount = Math.min(points, maxPoints);
+
   const aggregated: AggregatedMetricPoint[] = [];
 
-  for (let i = 0; i < rawData.length; i += bucketSize) {
-    const bucket = rawData.slice(i, i + bucketSize);
+  for (let i = 0; i < bucketCount; i++) {
+    const start = Math.floor((i * points) / bucketCount);
+    const end = Math.floor(((i + 1) * points) / bucketCount);
 
+    const bucket = rawData.slice(start, end);
     const values = bucket.map((point) => point.value);
 
     const min = Math.min(...values);
@@ -145,5 +204,6 @@ export function generateHistoricalMetrics(
   }
 
   return aggregated;
+
 }
 

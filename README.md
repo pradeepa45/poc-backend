@@ -58,23 +58,23 @@ poc-backend/
 
 [X] Node.js simulator generating metrics for 50–100 hosts
 
-[ ] REST API for dashboard summary and latest metrics
+[-] REST API for dashboard summary and latest metrics
 
-[ ] Historical metrics API with time range and aggregation
+[-] Historical metrics API with time range and aggregation
 
 [ ] Paginated host inventory and alerts APIs
 
 [X] Socket.IO streaming with configurable event volume
 
-[ ] React dashboard with CPU, memory, disk and network charts
+[x] React dashboard with CPU, memory, disk and network charts
 
-[ ] Buffering and batched chart updates
+[x] Buffering and batched chart updates
 
-[ ] Large-data demonstration with 50,000-point input
+[x] Large-data demonstration with 50,000-point input
 
 [ ] Connection drop, reconnection and missed-event recovery
 
-[ ] Demonstrate filtering, zooming and changing chart time ranges
+[-] Demonstrate filtering, zooming and changing chart time ranges
 
 ## routes
 

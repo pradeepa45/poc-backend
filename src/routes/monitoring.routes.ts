@@ -27,8 +27,11 @@ router.get("/metrics/query", (req, res) => {
   const metric = req.query.metric;
   const hostId = req.query.hostId;
 
-  const requestedPoints = Number(req.query.points ?? 50000);
-  const requestedMaxPoints = Number(req.query.maxPoints ?? 1000);
+  const points = Number(req.query.points ?? 50000);
+  const maxPoints = Number(req.query.maxPoints ?? 500);
+
+  const from = Date.parse(String(req.query.from ?? ""));
+  const to = Date.parse(String(req.query.to ?? ""));
 
   const allowedMetrics = ["cpu", "memory", "disk", "network"];
 
@@ -36,57 +39,73 @@ router.get("/metrics/query", (req, res) => {
     typeof metric !== "string" ||
     !allowedMetrics.includes(metric)
   ) {
-    return res.status(400).json({
-      message: "Invalid metric",
-    });
+    return res.status(400).json({ message: "Invalid metric" });
   }
 
   if (
     typeof hostId !== "string" ||
     !getHosts().some((host) => host.id === hostId)
   ) {
-    return res.status(400).json({
-      message: "Invalid hostId",
-    });
+    return res.status(400).json({ message: "Invalid hostId" });
+  }
+
+  if (!Number.isInteger(points) || points < 1 ) {
+    return res.status(400).json({ message: "Invalid points value" });
   }
 
   if (
-    !Number.isInteger(requestedPoints) ||
-    requestedPoints < 1 ||
-    requestedPoints > 50000
+    !Number.isInteger(maxPoints) ||
+    maxPoints < 1 ||
+    maxPoints > 2000
   ) {
+    return res.status(400).json({ message: "Invalid maxPoints value" });
+  }
+
+  if (!Number.isFinite(from) || !Number.isFinite(to) || from >= to) {
     return res.status(400).json({
-      message: "Points must be between 1 and 50000",
+      message: "Valid from and to timestamps are required",
     });
   }
 
-  if (
-    !Number.isInteger(requestedMaxPoints) ||
-    requestedMaxPoints < 1 ||
-    requestedMaxPoints > 2000
-  ) {
+  const MAX_RANGE = 7 * 24 * 60 * 60 * 1000;
+
+  if (to - from > MAX_RANGE) {
     return res.status(400).json({
-      message: "maxPoints must be between 1 and 2000",
+      message: "Maximum supported time range is 7 days",
     });
   }
 
   const startedAt = Date.now();
+  console.log("requested historical metrics", {
+    from: new Date(from).toISOString(),
+    to: new Date(to).toISOString(),
+    durationMinutes: (to - from) / 60000,
+    points,
+})
 
   const data = generateHistoricalMetrics(
     metric as "cpu" | "memory" | "disk" | "network",
-    requestedPoints,
-    requestedMaxPoints
+    points,
+    maxPoints,
+    from,
+    to
   );
 
-  const processingTimeMs = Date.now() - startedAt;
+  console.log("Generated historical metrics", {
+    first: data[0]?.timestamp,
+    last: data[data.length - 1]?.timestamp,
+    returnedPoints: data.length,
+  })
 
   return res.json({
     hostId,
     metric,
-    requestedPoints,
+    from: new Date(from).toISOString(),
+    to: new Date(to).toISOString(),
+    requestedPoints: points,
     returnedPoints: data.length,
     aggregation: "min-max-average",
-    processingTimeMs,
+    processingTimeMs: Date.now() - startedAt,
     data,
   });
 });
