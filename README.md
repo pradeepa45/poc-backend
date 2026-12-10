@@ -60,9 +60,9 @@ poc-backend/
 
 [-] REST API for dashboard summary and latest metrics
 
-[-] Historical metrics API with time range and aggregation
+[x] Historical metrics API with time range and aggregation
 
-[ ] Paginated host inventory and alerts APIs
+[-] Paginated host inventory and alerts APIs
 
 [X] Socket.IO streaming with configurable event volume
 

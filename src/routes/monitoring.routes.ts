@@ -8,12 +8,69 @@ import {
 
 const router = Router();
 
-router.get("/hosts", (_req, res) => {
+
+router.get("/hosts", (req, res) => {
+  const allHosts = getHosts();
+
+  // Read query parameters
+  const page = Math.max(1, Number(req.query.page) || 1);
+
+  const requestedLimit = Number(req.query.limit) || 10;
+  const limit = Math.min(100, Math.max(1, requestedLimit));
+
+  const search = String(req.query.search ?? "")
+    .trim()
+    .toLowerCase();
+
+  const operatingSystem = String(
+    req.query.operatingSystem ?? ""
+  ).trim().toLowerCase();
+
+  const environment = String(
+    req.query.environment ?? ""
+  ).trim().toLowerCase();
+
+  // Apply filters
+  const filteredHosts = allHosts.filter((host) => {
+    const matchesSearch =
+      !search ||
+      host.name.toLowerCase().includes(search) ||
+      host.id.toLowerCase().includes(search);
+
+    const matchesOS =
+      !operatingSystem ||
+      host.operatingSystem.toLowerCase() === operatingSystem;
+
+    const matchesEnvironment =
+      !environment ||
+      host.environment.toLowerCase() === environment;
+
+    return (
+      matchesSearch &&
+      matchesOS &&
+      matchesEnvironment
+    );
+  });
+
+  // Apply pagination AFTER filtering
+  const total = filteredHosts.length;
+  const totalPages = Math.ceil(total / limit);
+  const startIndex = (page - 1) * limit;
+
+  const data = filteredHosts.slice(
+    startIndex,
+    startIndex + limit
+  );
+
   res.json({
-    total: getHosts().length,
-    data: getHosts(),
+    total,
+    page,
+    limit,
+    totalPages,
+    data,
   });
 });
+
 
 router.get("/metrics/latest", (_req, res) => {
   res.json({
