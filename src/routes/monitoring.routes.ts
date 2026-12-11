@@ -180,7 +180,8 @@ router.get("/metrics/query", (req, res) => {
     points,
     maxPoints,
     from,
-    to
+    to,
+    hostId
   );
 
   // console.log("Generated historical metrics", {
@@ -235,7 +236,8 @@ router.get("/metrics/benchmark", (req, res) => {
     metric as "cpu" | "memory" | "disk" | "network",
     points,
     from,
-    to
+    to,
+    hostId
   );
 
   return res.json({

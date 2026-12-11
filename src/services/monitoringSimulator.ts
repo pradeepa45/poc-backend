@@ -87,7 +87,8 @@ export interface AggregatedMetricPoint {
 
 function generateHistoricalValue(
   metric: MetricType,
-  timestamp: number
+  timestamp: number,
+  hostId: string
 ): number {
   const minute = timestamp / 60000;
   const hour = timestamp / 3600000;
@@ -107,28 +108,36 @@ function generateHistoricalValue(
   const spikeCycle = Math.floor(timestamp / 60000) % 37;
   const spike = spikeCycle === 0 ? 20 : 0;
 
+  let hostHash = 2166136261;
+  for (const character of `${hostId}:${metric}`) {
+    hostHash = Math.imul(hostHash ^ character.charCodeAt(0), 16777619);
+  }
+  const hostOffset =
+    (((hostHash >>> 0) / 0xffffffff) - 0.5) *
+    (metric === "network" ? 40 : 16);
+
   let value: number;
 
   switch (metric) {
     case "cpu":
       value = 45 + dailyPattern + hourlyPattern +
-        shortPattern + noise + spike;
+        shortPattern + noise + spike + hostOffset;
       break;
 
     case "memory":
       value = 55 + dailyPattern * 0.3 +
-        hourlyPattern * 0.4 + noise;
+        hourlyPattern * 0.4 + noise + hostOffset;
       break;
 
     case "disk":
       value = 65 + dailyPattern * 0.1 +
-        shortPattern * 0.2 + noise * 0.2;
+        shortPattern * 0.2 + noise * 0.2 + hostOffset;
       break;
 
     case "network":
       value = 100 + dailyPattern * 3 +
         hourlyPattern * 4 + shortPattern * 3 +
-        noise * 3 + spike * 2;
+        noise * 3 + spike * 2 + hostOffset;
       break;
   }
 
@@ -143,7 +152,8 @@ export function generateRawHistoricalMetrics(
   metric: MetricType,
   points: number,
   from: number,
-  to: number
+  to: number,
+  hostId: string
 ): HistoricalMetricPoint[] {
   return Array.from({ length: points }, (_, index) => {
     const progress =
@@ -154,7 +164,7 @@ export function generateRawHistoricalMetrics(
 
     return {
       timestamp: new Date(timestamp).toISOString(),
-      value: generateHistoricalValue(metric, timestamp),
+      value: generateHistoricalValue(metric, timestamp, hostId),
     };
   });
 }
@@ -164,13 +174,15 @@ export function generateHistoricalMetrics(
   points: number,
   maxPoints: number,
   from: number,
-  to: number
+  to: number,
+  hostId: string
 ): AggregatedMetricPoint[] {
   const rawData = generateRawHistoricalMetrics(
     metric,
     points,
     from,
-    to
+    to,
+    hostId
   );
 
 const MIN_BUCKETS = 100;
